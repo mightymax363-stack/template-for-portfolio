@@ -59,39 +59,41 @@ const SMOKE_FRAGMENT = /* glsl */ `
     vec2 focus = vec2(mix(0.32, 0.24, uScroll), 0.04) + uPointer * vec2(0.14, 0.08);
     float dist = length((p - focus) * vec2(0.86, 1.08));
 
-    // Domain-warped swirling crimson nebula
+    // Domain-warped swirling royal midnight navy & champagne nebula
     vec2 q = p * 2.05 + vec2(uTime * 0.055, -uTime * 0.032);
     float n1 = fbm(q + vec2(0.0, uTime * 0.025));
     float n2 = fbm(q + 1.85 * vec2(n1, -n1 * 0.8) + vec2(uTime * 0.04, 1.7));
-    float smoke = smoothstep(0.24, 0.92, n2);
+    float smoke = smoothstep(0.22, 0.92, n2);
 
-    // Secondary diagonal crimson energy vein behind portrait
+    // Secondary diagonal champagne-gold energy vein behind portrait
     float slashDist = abs((p.x - 0.12) + p.y * 0.42 - sin(uTime * 0.22 + p.y * 2.4) * 0.04);
-    float slashGlow = exp(-slashDist * 3.8) * 0.55;
+    float slashGlow = exp(-slashDist * 3.6) * 0.52;
 
     // Vignette envelope concentrated behind right-side portrait
     float radial = smoothstep(1.38, 0.08, dist);
     float rightBias = smoothstep(-0.35, 0.95, uv.x);
     float verticalFade = smoothstep(0.0, 0.22, uv.y) * smoothstep(1.0, 0.82, uv.y);
 
-    vec3 voidCol = vec3(0.027, 0.027, 0.039);   // #07070a
-    vec3 darkRed = vec3(0.408, 0.035, 0.082);   // #680915
-    vec3 brandRed = vec3(0.639, 0.082, 0.082);  // #a31515
-    vec3 neonRed = vec3(1.0, 0.165, 0.231);     // #ff2a3b
+    vec3 voidCol = vec3(0.035, 0.055, 0.11);    // #090e1c royal midnight navy
+    vec3 deepNavy = vec3(0.075, 0.125, 0.26);   // #132042
+    vec3 royalNavy = vec3(0.145, 0.215, 0.40);  // #253766
+    vec3 champagne = vec3(0.81, 0.66, 0.43);    // #cfa96e
+    vec3 warmMist = vec3(0.91, 0.84, 0.72);     // #e8d5b7
 
-    float energy = (smoke * 0.92 + slashGlow * 0.65) * radial * mix(0.24, 1.0, rightBias) * verticalFade;
+    float energy = (smoke * 0.92 + slashGlow * 0.62) * radial * mix(0.24, 1.0, rightBias) * verticalFade;
     energy *= (1.0 - uScroll * 0.42);
 
     vec3 col = voidCol;
-    col = mix(col, darkRed, smoothstep(0.05, 0.42, energy));
-    col = mix(col, brandRed, smoothstep(0.30, 0.72, energy));
-    col = mix(col, neonRed, smoothstep(0.66, 1.18, energy) * 0.82);
+    col = mix(col, deepNavy, smoothstep(0.04, 0.36, energy));
+    col = mix(col, royalNavy, smoothstep(0.22, 0.62, energy));
+    col = mix(col, champagne, smoothstep(0.50, 0.98, energy) * 0.62);
+    col = mix(col, warmMist, smoothstep(0.76, 1.24, energy) * 0.52);
 
-    // Subtle ember sheen near right silhouette
-    float hotCore = exp(-dist * 2.65) * smoothstep(0.38, 0.95, n1) * 0.28 * (1.0 - uScroll * 0.55);
-    col += neonRed * hotCore;
+    // Subtle warm golden-beige mist sheen near right silhouette
+    float hotCore = exp(-dist * 2.55) * smoothstep(0.36, 0.94, n1) * 0.26 * (1.0 - uScroll * 0.55);
+    col += mix(champagne, warmMist, 0.45) * hotCore;
 
-    // Keep left copy region dark & crisp
+    // Keep left copy region deep midnight navy & crisp
     float leftScrim = smoothstep(0.02, 0.54, uv.x);
     col = mix(voidCol, col, mix(0.18, 1.0, leftScrim));
 
@@ -130,16 +132,29 @@ const PORTRAIT_FRAGMENT = /* glsl */ `
     float edgeMask = edgeL * edgeR * edgeB * edgeT;
 
     // Dissolve very dark studio background pixels along outer silhouette
-    float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 c = tex.rgb;
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
     float subjectPreserve = smoothstep(0.015, 0.16, lum);
     float coreKeep = 1.0 - smoothstep(0.18, 0.44, length((uv - vec2(0.5, 0.48)) * vec2(1.18, 1.0)));
     float bgAlpha = mix(subjectPreserve, 1.0, coreKeep * 0.75);
 
-    // Subtle crimson rim tint along left edge echoing studio key light
-    float rimZone = smoothstep(0.42, 0.14, uv.x) * smoothstep(0.18, 0.85, uv.y) * smoothstep(0.02, 0.22, lum);
-    vec3 rimGlow = vec3(1.0, 0.165, 0.231) * rimZone * (0.14 + 0.03 * sin(uTime * 1.4));
+    // Smoothly detect high-saturation red rim-lighting pixels & harmonize into warm royal champagne gold
+    float redExcess = clamp((c.r - max(c.g, c.b) * 1.18) * 2.2, 0.0, 1.0);
+    float satMask = smoothstep(0.08, 0.44, c.r - c.b);
+    vec3 champagneGold = vec3(0.90, 0.79, 0.59);
+    vec3 goldRemapped = champagneGold * max(lum * 1.38, c.r * 0.92);
+    float rimBlend = redExcess * mix(0.62, 0.94, satMask);
+    vec3 color = mix(c, min(goldRemapped, vec3(0.98, 0.90, 0.74)), rimBlend);
 
-    vec3 color = tex.rgb + rimGlow;
+    // Cool deepest blazer shadows subtly into midnight navy while preserving natural skin midtones
+    float shadowMask = 1.0 - smoothstep(0.02, 0.18, lum);
+    color = mix(color, color + vec3(0.012, 0.022, 0.048), shadowMask * 0.42);
+
+    // Subtle champagne-gold rim sheen echoing studio key light
+    float rimZone = smoothstep(0.42, 0.14, uv.x) * smoothstep(0.18, 0.85, uv.y) * smoothstep(0.02, 0.22, lum);
+    vec3 rimGlow = champagneGold * rimZone * (0.12 + 0.03 * sin(uTime * 1.4));
+
+    color += rimGlow;
     float alpha = radial * edgeMask * bgAlpha * uOpacity;
 
     if (alpha < 0.004) discard;
@@ -186,11 +201,11 @@ const SHARD_FRAGMENT = /* glsl */ `
                * smoothstep(0.0, 0.09, vUv.y) * smoothstep(1.0, 0.91, vUv.y);
     float innerRim = (1.0 - edge) * 0.62;
 
-    vec3 obsidian = vec3(0.055, 0.038, 0.052);
-    vec3 highlight = mix(vec3(1.0, 0.88, 0.90), uEdgeTint, 0.45);
-    vec3 col = obsidian + uEdgeTint * (innerRim * 0.85 + fresnel * 0.55) + highlight * (streak * 0.58 + secondaryStreak * 0.35);
+    vec3 navyGlass = vec3(0.045, 0.072, 0.155);
+    vec3 highlight = mix(vec3(0.98, 0.93, 0.84), uEdgeTint, 0.42);
+    vec3 col = navyGlass + uEdgeTint * (innerRim * 0.85 + fresnel * 0.55) + highlight * (streak * 0.62 + secondaryStreak * 0.36);
 
-    float alpha = clamp(uOpacity * (0.76 + streak * 0.95 + innerRim * 0.85 + fresnel * 0.5), 0.0, 0.46);
+    float alpha = clamp(uOpacity * (0.78 + streak * 0.95 + innerRim * 0.85 + fresnel * 0.5), 0.0, 0.48);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -222,8 +237,8 @@ const SHARD_CONFIGS: ShardConfig[] = [
     parallax: 0.24,
     bank: 0.18,
     seed: 0.2,
-    edgeHex: 0xff2a3b,
-    lineOpacity: 0.62,
+    edgeHex: 0xcfa96e,
+    lineOpacity: 0.64,
   },
   {
     width: 1.28,
@@ -236,8 +251,8 @@ const SHARD_CONFIGS: ShardConfig[] = [
     parallax: 0.34,
     bank: 0.22,
     seed: 1.7,
-    edgeHex: 0xffffff,
-    lineOpacity: 0.42,
+    edgeHex: 0xe8d5b7,
+    lineOpacity: 0.5,
   },
   {
     width: 1.48,
@@ -250,7 +265,7 @@ const SHARD_CONFIGS: ShardConfig[] = [
     parallax: 0.42,
     bank: 0.26,
     seed: 3.1,
-    edgeHex: 0xff2a3b,
+    edgeHex: 0xcfa96e,
     lineOpacity: 0.72,
   },
   {
@@ -264,8 +279,8 @@ const SHARD_CONFIGS: ShardConfig[] = [
     parallax: 0.16,
     bank: 0.12,
     seed: 4.5,
-    edgeHex: 0xa31515,
-    lineOpacity: 0.54,
+    edgeHex: 0xa88246,
+    lineOpacity: 0.56,
   },
 ];
 
@@ -460,7 +475,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
     const height = section.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
-    renderer.setClearColor(0x07070a, 0);
+    renderer.setClearColor(0x090e1c, 0);
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(42, width / Math.max(height, 1), 0.1, 40);
@@ -468,7 +483,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
 
     const disposables: Array<{ dispose: () => void }> = [];
 
-    // 1. Procedural GLSL Crimson Smoke Backdrop Plane
+    // 1. Procedural GLSL Royal Navy & Champagne Gold Smoke Backdrop Plane
     const smokeGeo = new THREE.PlaneGeometry(14, 9);
     const smokeMat = new THREE.ShaderMaterial({
       vertexShader: SMOKE_VERTEX,
@@ -538,7 +553,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
       }
     );
 
-    // 3. 4 Angled 3D Glass Refraction Shards + glowing crimson/white wireframe edge lines
+    // 3. 4 Angled 3D Glass Refraction Shards + champagne-gold specular wireframe edge lines
     const shardGroups: THREE.Group[] = [];
     const shardMaterials: THREE.ShaderMaterial[] = [];
 
@@ -575,12 +590,12 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
       const borderLine = new THREE.LineSegments(borderGeo, borderMat);
       group.add(borderLine);
 
-      // Secondary subtle inner white specular hairline for crisp glass edge realism
+      // Secondary subtle inner champagne-gold specular hairline for crisp glass edge realism
       const innerGeo = createRoundedRectBorderGeometry(cfg.width * 0.94, cfg.height * 0.96, cfg.radius * 0.85);
       const innerMat = new THREE.LineBasicMaterial({
-        color: 0xffffff,
+        color: 0xe8d5b7,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.22,
       });
       const innerLine = new THREE.LineSegments(innerGeo, innerMat);
       innerLine.position.z = 0.01;
@@ -676,7 +691,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
 
       const s = currentScroll;
 
-      // Update GLSL crimson smoke backdrop
+      // Update GLSL royal navy & champagne gold smoke backdrop
       smokeMat.uniforms.uTime.value = elapsed;
       smokeMat.uniforms.uPointer.value.set(pointer.cx, pointer.cy);
       smokeMat.uniforms.uScroll.value = s;
@@ -736,7 +751,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
           lineA.material.opacity = cfg.lineOpacity * Math.max(0, 1 - s * 0.92);
         }
         if (lineB && lineB.material instanceof THREE.LineBasicMaterial) {
-          lineB.material.opacity = 0.18 * Math.max(0, 1 - s * 0.92);
+          lineB.material.opacity = 0.22 * Math.max(0, 1 - s * 0.92);
         }
       });
 
@@ -778,7 +793,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
     <section
       id="hero"
       ref={sectionRef}
-      className="relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#07070a]"
+      className="relative w-full h-[100svh] min-h-[640px] overflow-hidden bg-[#090e1c]"
     >
       {/* Real-Time Three.js WebGL Scene */}
       {!webglFailed ? (
@@ -792,15 +807,15 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
         /* Clean HTML/CSS fallback if WebGL is unavailable */
         <div
           ref={fallbackWrapRef}
-          className="pointer-events-none absolute inset-0 overflow-hidden bg-[#07070a]"
+          className="pointer-events-none absolute inset-0 overflow-hidden bg-[#090e1c]"
           aria-hidden="true"
         >
-          {/* Crimson nebula smoke fallback */}
+          {/* Royal navy & champagne gold nebula smoke fallback */}
           <div
-            className="absolute right-[-6%] top-[4%] h-[92%] w-[68%] opacity-80 blur-[90px]"
+            className="absolute right-[-6%] top-[4%] h-[92%] w-[68%] opacity-85 blur-[90px]"
             style={{
               background:
-                'radial-gradient(ellipse 60% 62% at 58% 48%, rgba(255,42,59,0.42) 0%, rgba(163,21,21,0.34) 38%, rgba(104,9,21,0.22) 64%, transparent 82%)',
+                'radial-gradient(ellipse 60% 62% at 58% 48%, rgba(232,213,183,0.34) 0%, rgba(207,169,110,0.22) 32%, rgba(37,55,102,0.44) 62%, transparent 82%)',
             }}
           />
           {/* Masked portrait fallback */}
@@ -810,6 +825,13 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
               alt=""
               className="hero-portrait-mask h-full w-full select-none object-cover object-top opacity-90"
               draggable={false}
+            />
+            <div
+              className="hero-portrait-mask pointer-events-none absolute inset-0 mix-blend-color"
+              style={{
+                background:
+                  'linear-gradient(125deg, rgba(207,169,110,0.55) 0%, rgba(15,24,48,0.18) 55%, rgba(9,14,28,0.35) 100%)',
+              }}
             />
           </div>
           {/* 4 CSS glass shards fallback */}
@@ -821,9 +843,9 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
           ].map((pos, idx) => (
             <div
               key={idx}
-              className={`fb-shard absolute rounded-2xl border border-[#ff2a3b]/40 bg-white/[0.04] backdrop-blur-sm transition-transform duration-150 ${pos}`}
+              className={`fb-shard absolute rounded-2xl border border-[#e8d5b7]/40 bg-[#182547]/22 backdrop-blur-sm transition-transform duration-150 ${pos}`}
               style={{
-                boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.22), 0 0 28px -8px rgba(255,42,59,0.35)',
+                boxShadow: 'inset 0 1px 0 rgba(250,245,236,0.26), 0 0 28px -8px rgba(207,169,110,0.32)',
                 transform: `rotate(${idx % 2 === 0 ? -15 : -13}deg)`,
               }}
             />
@@ -836,14 +858,14 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
         className="pointer-events-none absolute inset-0 z-[2]"
         style={{
           background:
-            'linear-gradient(90deg, rgba(7,7,10,0.82) 0%, rgba(7,7,10,0.48) 38%, rgba(7,7,10,0.06) 66%, transparent 100%)',
+            'linear-gradient(90deg, rgba(9,14,28,0.88) 0%, rgba(9,14,28,0.54) 38%, rgba(9,14,28,0.08) 66%, transparent 100%)',
         }}
         aria-hidden="true"
       />
 
       {/* Bottom ambient fade seamlessly joining StatsStrip */}
       <div
-        className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-28 bg-gradient-to-t from-[#07070a] via-[#07070a]/55 to-transparent"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-[3] h-28 bg-gradient-to-t from-[#090e1c] via-[#090e1c]/60 to-transparent"
         aria-hidden="true"
       />
 
@@ -851,26 +873,26 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
       <div className="relative z-10 flex h-full w-full items-center">
         <div
           ref={copyRef}
-          className={`pl-[6%] pr-6 max-w-[min(44rem,92%)] will-change-transform transition-opacity duration-700 ${
+          className={`pl-[6%] pr-6 max-w-[min(46rem,92%)] will-change-transform transition-opacity duration-700 ${
             ready ? 'opacity-100' : 'opacity-0'
           }`}
           style={{ transformOrigin: '20% 50%' }}
         >
-          <p className="text-[#ff2a3b] text-xs font-semibold uppercase tracking-[0.25em]">
+          <p className="text-[#cfa96e] text-xs font-semibold uppercase tracking-[0.26em]">
             {BRAND.eyebrow}
           </p>
 
-          <h1 className="mt-4 text-white text-5xl sm:text-6xl md:text-7xl lg:text-8xl xl:text-[7.75rem] font-bold uppercase leading-[0.88] tracking-[-0.03em]">
+          <h1 className="mt-4 font-display font-light text-6xl sm:text-7xl md:text-8xl xl:text-[8.75rem] uppercase leading-[0.88] tracking-[0.01em] bg-gradient-to-b from-[#faf5ec] via-[#f0e1c6] to-[#cfa96e] bg-clip-text text-transparent">
             {BRAND.fullName}
           </h1>
 
-          <p className="mt-5 text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-zinc-200">
+          <p className="mt-5 text-xs sm:text-sm font-semibold uppercase tracking-[0.2em] text-[#f0e6d5]">
             {BRAND.roles[0]}
-            <span className="mx-3 text-[#ff2a3b]">/</span>
+            <span className="mx-3 font-display italic text-[#cfa96e] text-lg">/</span>
             {BRAND.roles[1]}
           </p>
 
-          <p className="mt-6 text-base sm:text-lg text-zinc-300 max-w-md leading-relaxed">
+          <p className="mt-6 text-base sm:text-lg text-[#d8d0c2] max-w-md leading-relaxed">
             {BRAND.tagline}
           </p>
 
@@ -885,7 +907,7 @@ export function Hero({ ready = true, onNavigate }: HeroProps) {
             <button
               type="button"
               onClick={() => onNavigate('#contact')}
-              className="glass glass-hover rounded-full px-7 py-3.5 text-sm font-semibold uppercase tracking-wider text-zinc-100"
+              className="glass glass-hover rounded-full px-7 py-3.5 text-sm font-semibold uppercase tracking-wider text-[#faf5ec]"
             >
               Get In Touch
             </button>
