@@ -238,12 +238,11 @@ export function ColorSweepText({ paragraphs, className = '' }: ColorSweepTextPro
   return (
     <div ref={wrapRef} className={className}>
       {paragraphs.map((paragraph, pIdx) => (
-        <p key={pIdx} className="leading-relaxed">
+        <p key={pIdx} className="leading-relaxed" aria-label={paragraph}>
           {paragraph.split(' ').map((word, wIdx) => (
-            <span key={`${pIdx}-${wIdx}`} className="relative mr-[0.28em] inline-block">
+            <span key={`${pIdx}-${wIdx}`} aria-hidden="true" className="relative mr-[0.28em] inline-block">
               <span className="text-[#f5efe6]/28">{word}</span>
               <span
-                aria-hidden="true"
                 className="sweep-word-fill absolute inset-0 bg-clip-text text-transparent"
                 style={{
                   backgroundImage: 'linear-gradient(90deg, #faf5ec 0%, #e8d5b7 55%, #cfa96e 100%)',
@@ -417,18 +416,18 @@ export function FlyThroughTransition({ text }: FlyThroughTransitionProps) {
 
         tl.fromTo(
           word,
-          { scale: 0.9, opacity: 0.92, letterSpacing: '0.02em' },
-          { scale: 12.5, opacity: 0, letterSpacing: '-0.06em', ease: 'power2.in' },
+          { scale: 0.92, opacity: 0.95, letterSpacing: '0.02em' },
+          { scale: 9.5, opacity: 0, letterSpacing: '-0.05em', ease: 'power2.in' },
           0
         );
 
         tl.fromTo(
           wash,
           { opacity: 0 },
-          { opacity: 0.65, ease: 'power2.in' },
-          0.35
+          { opacity: 0.58, ease: 'power2.in' },
+          0.32
         );
-        tl.to(wash, { opacity: 0, ease: 'power2.out' }, 0.78);
+        tl.to(wash, { opacity: 0, ease: 'power2.out' }, 0.72);
       }, runwayRef);
 
       return () => ctx.revert();
@@ -440,7 +439,7 @@ export function FlyThroughTransition({ text }: FlyThroughTransitionProps) {
   return (
     <div
       ref={runwayRef}
-      className="relative hidden h-[135vh] w-full md:block"
+      className="relative -mb-28 hidden h-[92vh] w-full md:block"
       aria-hidden="true"
     >
       <div className="sticky top-0 flex h-screen w-full items-center justify-center overflow-hidden">
